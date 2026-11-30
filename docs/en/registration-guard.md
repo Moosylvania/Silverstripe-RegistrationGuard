@@ -203,16 +203,16 @@ Unconditional, and all configurable:
 
 | Config | Blocks when |
 |---|---|
-| `blocked_name_substrings` | any name field contains the substring (default: `http://`, `https://`, `.ru`) |
+| `blocked_name_substrings` | any name field contains the substring (default: `http://`, `https://`) |
 | `blocked_email_suffixes` | the address ends with the suffix (default: `.ru`) |
 | `blocked_email_domains` | the address is at one of these domains (default: none) |
-| `blocked_name_patterns` | any name or the email matches the regex (default: Cyrillic, Han) |
+| `blocked_name_patterns` | any name or the email matches the regex (default: Cyrillic, Han, an email address ending in `.ru`) |
 | `blocked_address_patterns` | the address matches the regex (default: none) |
 | `max_name_spaces` | a name has more spaces than allowed (default: 1 in `first_name`, 2 in `surname`) |
 
 `blocked_name_patterns` takes plain regexes rather than script names, so you can add your own without
-the module owning a mapping table. Both defaults are aggressive — if you have real users writing their
-names in Cyrillic or Han, override the list.
+the module owning a mapping table. The Cyrillic and Han defaults are aggressive — if you have real users
+writing their names in either, override the list.
 
 #### Blocking an address
 
@@ -361,8 +361,8 @@ Every option can be set globally or overridden per source.
 | `reserved_nicknames` | `[]` | Nicknames nobody may take. |
 | `blocked_email_domains` | `[]` | Hard block by domain. |
 | `blocked_email_suffixes` | `['.ru']` | Hard block by address ending. |
-| `blocked_name_substrings` | `http://`, `https://`, `.ru` | Hard block by substring in any name. |
-| `blocked_name_patterns` | Cyrillic, Han | Hard block by regex over names and email. |
+| `blocked_name_substrings` | `http://`, `https://` | Hard block by substring in any name. |
+| `blocked_name_patterns` | Cyrillic, Han, `.ru` email address | Hard block by regex over names and email. |
 | `blocked_address_patterns` | `[]` | Hard block by regex over the address. Any match blocks. |
 | `max_name_spaces` | `{first_name: 1, surname: 2}` | Most spaces each name field may contain. Unlisted fields are unlimited. |
 | `min_age` | `0` | Minimum age in years. `0` disables. |

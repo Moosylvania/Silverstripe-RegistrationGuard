@@ -15,6 +15,7 @@ use SilverStripe\Forms\HiddenField;
 use SilverStripe\Forms\TextField;
 use SilverStripe\ORM\DataList;
 use SilverStripe\ORM\DataObject;
+use SilverStripe\ORM\FieldType\DBVarchar;
 
 /**
  * Single home for every registration anti-spam / validation check.
@@ -109,13 +110,19 @@ class RegistrationGuard
 
     private static $blocked_email_suffixes = ['.ru'];
 
-    private static $blocked_name_substrings = ['http://', 'https://', '.ru'];
+    private static $blocked_name_substrings = ['http://', 'https://'];
 
     /**
      * Preg patterns that must not match any submitted name or the email. Plain regexes rather than
      * script names so a project can add its own without the module owning a mapping table.
+     *
+     * The last one is an email address ending in .ru.
      */
-    private static $blocked_name_patterns = ['/[А-Яа-яЁё]/u', '/\p{Han}/u'];
+    private static $blocked_name_patterns = [
+        '/[А-Яа-яЁё]/u',
+        '/\p{Han}/u',
+        '/[^\s@]@[^\s@]+\.ru(?![\w-]|\.\w)/iu',
+    ];
 
     /**
      * Preg patterns that must not match the submitted address. Kept apart from the name patterns
@@ -956,21 +963,21 @@ class RegistrationGuard
     {
         try {
             $log = SpamRegistrationLog::create();
-            $log->Email = $this->value($data, 'email');
-            $log->EmailCanonical = $canonical;
-            $log->Nickname = $this->value($data, 'nickname');
-            $log->FirstName = $this->value($data, 'first_name');
-            $log->Surname = $this->value($data, 'surname');
-            $log->Dob = $this->value($data, 'dob');
-            $log->Zip = $this->value($data, 'zip');
-            $log->Address = $this->value($data, 'address');
+            $log->Email = $this->fit($log, 'Email', $this->value($data, 'email'));
+            $log->EmailCanonical = $this->fit($log, 'EmailCanonical', (string) $canonical);
+            $log->Nickname = $this->fit($log, 'Nickname', $this->value($data, 'nickname'));
+            $log->FirstName = $this->fit($log, 'FirstName', $this->value($data, 'first_name'));
+            $log->Surname = $this->fit($log, 'Surname', $this->value($data, 'surname'));
+            $log->Dob = $this->fit($log, 'Dob', $this->value($data, 'dob'));
+            $log->Zip = $this->fit($log, 'Zip', $this->value($data, 'zip'));
+            $log->Address = $this->fit($log, 'Address', $this->value($data, 'address'));
             $log->Score = $result->getScore();
             $log->Reasons = implode("\n", $result->getReasons());
-            $log->Source = (string) $this->source;
+            $log->Source = $this->fit($log, 'Source', (string) $this->source);
             $log->SecondsOnForm = $result->getSecondsOnForm();
             if ($this->request) {
                 $log->IP = $this->request->getIP();
-                $log->UserAgent = substr((string) $this->request->getHeader('User-Agent'), 0, 1000);
+                $log->UserAgent = mb_substr((string) $this->request->getHeader('User-Agent'), 0, 1000);
             }
             $log->write();
         } catch (\Exception $e) {
@@ -979,5 +986,15 @@ class RegistrationGuard
                 ['exception' => $e]
             );
         }
+    }
+
+    /**
+     * Cut a value to the size of its log column. DataObject validation rejects the whole row otherwise.
+     */
+    protected function fit(SpamRegistrationLog $log, string $column, string $value): string
+    {
+        $field = $log->dbObject($column);
+
+        return $field instanceof DBVarchar ? mb_substr($value, 0, $field->getSize()) : $value;
     }
 }

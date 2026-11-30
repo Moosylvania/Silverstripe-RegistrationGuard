@@ -141,7 +141,7 @@ class RegistrationGuardCheckTest extends SapphireTest
     public function testHardContentBlocks()
     {
         $cases = [
-            'blocked-substring-in-name:.ru' => ['Surname' => 'best.ru'],
+            'blocked-substring-in-name:https://' => ['Surname' => 'https://example.com'],
             'blocked-email-suffix:.ru' => ['Email' => 'someone@mail.ru'],
             'too-many-spaces:first_name' => ['FirstName' => 'a b c d'],
             'too-many-spaces:surname' => ['Surname' => 'a b c d'],
@@ -154,6 +154,27 @@ class RegistrationGuardCheckTest extends SapphireTest
 
         $cyrillic = RegistrationGuard::create()->check($this->validData(['Surname' => 'Иванов']), 'test');
         $this->assertTrue($cyrillic->isBlocked());
+    }
+
+    /**
+     * A .ru email address in a name is spam. ".ru" on its own is not: it is the start of Russell and Rubin.
+     */
+    public function testRussianEmailAddressInAName()
+    {
+        $reason = 'blocked-pattern:/[^\s@]@[^\s@]+\.ru(?![\w-]|\.\w)/iu';
+
+        foreach (['bob@mail.ru', 'BOB@MAIL.RU', 'bob@mx.mail.ru', 'bob@mail.ru, hi', 'bob@mail.ru.'] as $name) {
+            $result = RegistrationGuard::create()->check($this->validData(['Surname' => $name]), 'test');
+            $this->assertContains($reason, $result->getReasons(), "{$name} must block");
+        }
+
+        foreach (['john.russell', 'j.rubin', 'bob@mail.rubin.com', 'bob@mail.ru.com'] as $name) {
+            $result = RegistrationGuard::create()->check($this->validData(['Surname' => $name]), 'test');
+            $this->assertFalse($result->isBlocked(), "{$name}: " . implode(', ', $result->getReasons()));
+        }
+
+        $email = RegistrationGuard::create()->check($this->validData(['Email' => 'john.russell@example.com']), 'test');
+        $this->assertFalse($email->isBlocked(), implode(', ', $email->getReasons()));
     }
 
     /**
@@ -229,6 +250,42 @@ class RegistrationGuardCheckTest extends SapphireTest
         $this->assertEquals('joe.madden@example.com', $log->Email);
         $this->assertEquals('123 Main St', $log->Address, 'The address must be logged so patterns can be tuned');
         $this->assertStringContainsString('honeypot', $log->Reasons);
+    }
+
+    /**
+     * Silverstripe 6 validates field lengths on write, so an overlong value must be cut to fit its column
+     * or the whole row is lost.
+     */
+    public function testOverlongSubmissionsAreStillLogged()
+    {
+        Config::modify()->merge(RegistrationGuard::class, 'sources', [
+            'test' => ['field_map' => ['nickname' => 'Nickname']],
+        ]);
+        $request = new HTTPRequest('POST', '/register');
+        $request->addHeader('User-Agent', str_repeat('é', 1200));
+
+        RegistrationGuard::create($request)->check($this->validData([
+            'Email' => str_repeat('a', 300) . '@example.com',
+            'Nickname' => str_repeat('n', 300),
+            'FirstName' => str_repeat('é', 300),
+            'Surname' => str_repeat('s', 300),
+            'Dob' => str_repeat('1', 60),
+            'Zip' => str_repeat('5', 30),
+            'Address' => str_repeat('b', 300),
+            'RgWebsite' => 'x',
+        ]), 'test');
+
+        $log = SpamRegistrationLog::get()->last();
+        $this->assertNotNull($log, 'An overlong submission must still leave a log row');
+        $this->assertEquals(str_repeat('a', 254), $log->Email);
+        $this->assertEquals(str_repeat('a', 254), $log->EmailCanonical);
+        $this->assertEquals(str_repeat('n', 255), $log->Nickname);
+        $this->assertEquals(str_repeat('é', 255), $log->FirstName, 'Cut by characters, not bytes');
+        $this->assertEquals(str_repeat('s', 255), $log->Surname);
+        $this->assertEquals(str_repeat('1', 50), $log->Dob);
+        $this->assertEquals(str_repeat('5', 20), $log->Zip);
+        $this->assertEquals(str_repeat('b', 255), $log->Address);
+        $this->assertEquals(str_repeat('é', 1000), $log->UserAgent, 'Cut by characters, not bytes');
     }
 
     public function testPassingSubmissionsAreNotLogged()

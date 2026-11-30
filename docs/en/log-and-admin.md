@@ -29,6 +29,8 @@ Access** in the security admin.
 | `IP`, `UserAgent` | Only when the guard was given an `HTTPRequest` |
 | `SecondsOnForm` | Dwell time, or `-1` when the timestamp was missing or forged |
 
+Submitted values are cut to fit their column, so an overlong one still leaves a record.
+
 `EmailCanonical`, `IP` and `Source` are indexed. `Email`, `Nickname`, `Address`, `IP`, `Source` and
 `Reasons` are searchable in the admin.
 
@@ -40,7 +42,7 @@ Access** in the security admin.
 | `bad-timestamp` | The signed timestamp was missing, malformed or forged |
 | `stale-form` | Older than `max_form_seconds` — the one block a real person hits |
 | `honeypot` | The honeypot came back filled, or was not posted at all |
-| `blocked-substring-in-name:.ru` | A name contained a `blocked_name_substrings` entry |
+| `blocked-substring-in-name:https://` | A name contained a `blocked_name_substrings` entry |
 | `blocked-email-suffix:.ru` | The address ended with a `blocked_email_suffixes` entry |
 | `blocked-domain:qq.com` | The address was at a `blocked_email_domains` domain |
 | `blocked-pattern:/[А-Яа-яЁё]/u` | A name or the email matched a `blocked_name_patterns` regex |

@@ -45,10 +45,11 @@ Moosylvania\RegistrationGuard\Service\RegistrationGuard:
   blocked_name_substrings:
     - 'http://'
     - 'https://'
-    - '.ru'
   blocked_name_patterns:
     - '/[А-Яа-яЁё]/u'
     - '/\p{Han}/u'
+    # an email address ending in .ru
+    - '/[^\s@]@[^\s@]+\.ru(?![\w-]|\.\w)/iu'
   blocked_address_patterns: []
   max_name_spaces:
     first_name: 1
